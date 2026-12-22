@@ -59,68 +59,6 @@ jobs:
             namespace "com.dithahomestay.app"
             compileSdk 34
             defaultConfig {
-              applicationId "com
-name: Build Ditha Homestay APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Create minimal Android WebView project
-        run: |
-          mkdir -p app/src/main/java/com/dithahomestay/app
-          mkdir -p app/src/main/res/values
-
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-            repositories {
-              google()
-              mavenCentral()
-              gradlePluginPortal()
-            }
-          }
-          dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-              google()
-              mavenCentral()
-            }
-          }
-          rootProject.name = "DithaHomestay"
-          include ':app'
-          EOF
-
-          cat << 'EOF' > build.gradle
-          plugins {
-            id 'com.android.application' version '8.5.2' apply false
-          }
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
-            id 'com.android.application'
-          }
-          android {
-            namespace "com.dithahomestay.app"
-            compileSdk 34
-            defaultConfig {
               applicationId "com.dithahomestay.app"
               minSdk 23
               targetSdk 34
@@ -196,5 +134,3 @@ jobs:
         with:
           name: Ditha-Homestay-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-
-    
