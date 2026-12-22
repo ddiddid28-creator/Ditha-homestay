@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ditha Homestay</title>
+<meta name="claude:search" content="Aplikasi pengelolaan hotel. Pengguna mengatur kamar dan harga, check-in harian atau transit, check-out dengan diskon dan PPN, mencatat pengeluaran, mengelola karyawan, dan melihat laba rugi. Tampilannya seperti rak kunci kamar.">
+<style>
+:root{color-scheme:light;--bg:#eef2f1;--card:#fff;--ink:#152a2e;--mute:#566a6d;--line:#cbd7d5;--brass:#8a6414;--free:#d5eee0;--busy:#f7d9d6;--dirty:#f6e8bd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d20;--card:#172a2e;--ink:#e8f0ef;--mute:#9db2b4;--line:#30474b;--brass:#e0b45a;--free:#1d4032;--busy:#4d2a2a;--dirty:#4a3e18}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d20;--card:#172a2e;--ink:#e8f0ef;--mute:#9db2b4;--line:#30474b;--brass:#e0b45a;--free:#1d4032;--busy:#4d2a2a;--dirty:#4a3e18}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1,h2{font-family:Georgia,serif;margin:12px 0 4px}h2{font-size:1.2rem}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px}
+button{cursor:pointer}.on{border-color:var(--brass);color:var(--brass);font-weight:700}
+input,select{width:100%;margin-bottom:8px}
+.rak{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.k{border-radius:40px 40px 8px 8px;background:var(--free);min-height:92px}.isi{background:var(--busy)}.kotor{background:var(--dirty)}
+.box{background:var(--card);border-top:4px solid var(--brass);border-radius:8px;padding:12px;margin-top:12px}
+pre{white-space:pre-wrap}li{margin-bottom:4px}
+.menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.menu button{padding:8px 0;font-size:11px;overflow-wrap:anywhere}.menu span{display:block;font-size:1.6rem}
+main{padding-bottom:90px}#bawah{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:3px solid var(--brass);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}#bawah button{flex:1;border:0}.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat button{border-left:6px solid var(--brass);text-align:left}.stat button:last-child{grid-column:1/-1}
+</style></head><body><main>
+<h1 id="nama"></h1><div id="isi"></div></main>
+<nav id="bawah"><button data-h="Beranda">🏠<br>Home</button><button data-h="Kamar">🚪<br>Kamar</button><button data-h="Profil">👤<br>Profil</button></nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const awal={tipe:{"Standart room":[200000,100000],"Family room":[250000,150000]},kamar:{},tamu:[],kas:[],staf:[],booking:[],ppn:0};
+for(const n of [101,102,104,105,201,202,302])awal.kamar[n]={tipe:"Standart room"};
+for(const n of [103,212,216])awal.kamar[n]={tipe:"Family room"};
+let d=awal,hal="Beranda",no=null,dari="",sampai="",struk="",bln="",thn="",me=null,ed=-1;
+
+d={akun:[],hotel:"Ditha Homestay",alamat:"",kota:"",layanan:[],bersih:[],zona:"Asia/Jakarta",jamOut:"12:00",kaki:"Terima kasih",rek:"",...d};
+if(!d.v2){const S="Standard room",F="Family room",L="Standart room";d.tipe[S]=d.tipe[L]||d.tipe[S]||[200000,100000];delete d.tipe[L];d.tipe[F]=d.tipe[F]||[250000,150000];
+ for(const k of Object.values(d.kamar))if(k.tipe==L)k.tipe=S;
+ for(const [t,a] of [[S,[101,102,104,105,201,202,204,205,301,302,304,305]],[F,[103,203,211,212,213,214,215,216,303,306]]])for(const n of a)d.kamar[n]={...d.kamar[n],tipe:t};
+ d.v2=1}
+if(!d.v3){d.tipe["Standard room"][0]=200000;d.tipe["Family room"][0]=250000;d.jamOut="13:00";d.v3=1}
+const $=i=>document.getElementById(i),v=i=>$(i).value.trim();
+const rp=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
+const x=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const kini=()=>new Date().toLocaleString("sv-SE",{timeZone:d.zona}).slice(0,16).replace(" ","T");
+const tg=s=>s?s.slice(0,10).split("-").reverse().join("-")+" "+s.slice(11):"-";
+const inp=(id,l,t="text",val="")=>`<label>${l}<input id="${id}" type="${t}" value="${x(val)}"></label>`;
+const sel=(id,l,o,p)=>`<label>${l}<select id="${id}">${o.map(a=>`<option${a==p?" selected":""}>${x(a)}</option>`).join("")}</select></label>`;
+const btn=(a,t,i="")=>`<button class="on" data-a="${a}" data-i="${i}">${t}</button>`;
+const list=a=>"<ul>"+(a.join("")||"<li>Belum ada data.</li>")+"</ul>";
+const st=k=>k.tamu?"Terisi":k.kotor?"Dibersihkan":"Tersedia";
+const kamar=f=>'<div class="rak">'+Object.entries(d.kamar).filter(([,k])=>f(k)).map(([i,k])=>`<button class="k ${k.tamu?"isi":k.kotor?"kotor":""}" data-k="${i}"><b>${i}</b><br>${x(k.tipe)}<br><small>${x(k.tamu?k.tamu.nama:st(k))}</small></button>`).join("")+"</div>";
+const nilai=t=>t.lama*t.harga+(t.layanan||0);
+const saring=a=>a.filter(r=>(!dari||r.iso>=dari)&&(!sampai||r.iso&&r.iso.slice(0,10)<=sampai));
+const filter=()=>inp("dari","Dari tanggal","date",dari)+inp("sampai","Sampai tanggal","date",sampai)+btn("saring","Terapkan filter");
+const masukan=()=>saring([...d.tamu.map(t=>({iso:t.iso,tgl:t.tgl,ket:"Kamar "+t.no+", "+t.nama,n:t.total,cara:t.cara||"Tunai",pajak:t.pajak})),...d.kas.filter(k=>k.jenis=="Pemasukan")]);
+const keluaran=()=>saring(d.kas.filter(k=>k.jenis=="Pengeluaran"));
+const jml=(a,f="n")=>a.reduce((s,r)=>s+(r[f]||0),0);
+const baris=a=>list(a.map(r=>`<li>${x(r.tgl)}: ${x(r.ket)}, ${rp(r.n)} (${r.cara||"Tunai"})</li>`));
+const kas=j=>`<div class="box">`+inp("ket","Keterangan")+inp("nom","Nominal (Rp)","number")+sel("cara","Cara bayar",["Tunai","Transfer"])+btn("kas","Simpan",j)+"</div>";
+function formKamar(){
+ if(!no)return"";const k=d.kamar[no],t=k.tamu;if(me.div=="Housekeeping"&&!k.kotor)return"";let h=`<div class="box" id="panel"><h2>Kamar ${no}</h2>`;
+ if(t)h+=`<p>${x(t.nama)}<br>Cekin: ${tg(t.masuk)}<br>Cekout: ${tg(t.pulang)}<br>Tagihan ${rp(nilai(t))}, ${t.lunas?"Lunas":"Belum lunas"}</p>`+(d.layanan.length?sel("lay","Layanan",d.layanan.map(l=>l.n))+btn("tambah","Tambah layanan"):"")+btn("lunas","Ubah status bayar")+inp("diskon","Diskon (%)","number",0)+inp("potrp","Diskon (Rp)","number",0)+(kini()>t.pulang?"<p><b>Sudah lewat waktu cekout.</b></p>":"")+sel("cara","Cara bayar",["Tunai","Transfer"])+btn("keluar","Cekout");
+ else if(k.kotor)h+=(semua().length?sel("staf","Dibersihkan oleh",semua())+btn("bersih","Selesai dibersihkan"):"<p>Tambahkan karyawan dulu di menu Karyawan.</p>");
+ else{const n=kini(),tr=n.slice(11,13)<"06",b=new Date(n.slice(0,10)+"T00:00Z");b.setUTCDate(b.getUTCDate()+1);
+  h+=inp("tamu","Nama tamu")+inp("hp","No. HP","tel")+sel("jenis","Jenis",["Harian","Transit"],tr?"Transit":"Harian")+inp("masuk","Tanggal dan jam cekin","datetime-local",n)+inp("pulang","Tanggal dan jam cekout","datetime-local",(tr?n.slice(0,10):b.toISOString().slice(0,10))+"T"+d.jamOut)+inp("khusus","Harga khusus per malam atau transit (opsional)","number")+sel("bayar","Pembayaran",["Belum lunas","Lunas"])+btn("masuk","Cekin")+'<p id="salah"></p>'}
+ return h+"</div>";
+}
+const menu={Kelola:["Hotel","Karyawan","Tipe","Kamar","Layanan","Transit","Buku Tamu","Booking","Cekin","Cekout","Riwayat","Kinerja"],Keuangan:["Tunai / TF","Pemasukan","Pengeluaran","Laba Rugi"],Lanjutan:["Pengaturan","Info","Status"]};
+const ikon=Object.fromEntries(Object.values(menu).flat().map((m,i)=>[m,["🏨","👥","🏷️","🔑","🛎️","🌙","📖","📅","📥","📤","🕘","🧹","👛","💰","💸","📊","⚙️","ℹ️","📋"][i]]));
+const view={
+Status:()=>["Terisi","Tersedia","Dibersihkan"].map(s=>`<h2>${s}</h2>`+(kamar(k=>st(k)==s))).join("")+formKamar(),
+Profil:()=>`<p>${x(me.nama)}<br>${me.div}</p>`+btn("logout","Keluar akun"),
+Beranda:()=>`<p>Halo, <b>${x(me.nama)}</b></p>`+'<div class="stat">'+[["Cekin","Cekin"],["Cekout","Cekout"],["Terisi","Cekout"],["Tersedia","Cekin"],["Dibersihkan","Dibersihkan"]].map(([l,h])=>`<button data-h="${h}">${l}: <b>${Object.values(d.kamar).filter(k=>l=="Cekin"?k.tamu?.masuk?.slice(0,10)==kini().slice(0,10):l=="Cekout"?k.tamu?.pulang?.slice(0,10)==kini().slice(0,10):st(k)==l).length}</b></button>`).join("")+"</div>"+Object.entries(menu).map(([j,a])=>`<h2>${j}</h2><div class="menu">${a.filter(m=>boleh(m)&&!(me.div=="Resepsionis"&&m=="Status")).map(m=>`<button data-h="${m}"><span aria-hidden="true">${ikon[m]}</span>${m}</button>`).join("")}</div>`).join(""),
+Cekin:()=>kamar(k=>!k.tamu&&!k.kotor)+formKamar(),
+Cekout:()=>kamar(k=>k.tamu)+formKamar()+(struk?`<div class="box"><pre>${x(struk)}</pre>${btn("salin","Salin struk")}</div>`:""),
+Dibersihkan:()=>kamar(k=>k.kotor)+formKamar(),
+Kamar:()=>kamar(()=>1)+formKamar()+"<h2>Tambah atau ubah kamar</h2>"+inp("kn","Nomor kamar","number")+sel("kt","Tipe",Object.keys(d.tipe))+btn("kamar","Simpan kamar"),
+Hotel:()=>inp("h1","Nama hotel","text",d.hotel)+inp("h2","Alamat","text",d.alamat)+inp("h3","Kota","text",d.kota)+btn("hotel","Simpan"),
+Karyawan:()=>{const a=d.akun[ed]||{};return list(d.akun.map((k,i)=>`<li>${x(k.nama)} (${k.div}, ${x(k.u)}) ${k.div=="Owner"?"":btn("pilih","Ubah",i)}</li>`))+`<h2>${ed<0?"Tambah":"Ubah data"} karyawan</h2>`+sel("sj","Divisi",["Resepsionis","Housekeeping","Manajer"],a.div)+inp("sn","Nama karyawan","text",a.nama||"")+(ed<0?inp("su","Username")+inp("sp","Sandi (minimal 6)","password"):"")+btn("staf","Simpan")+(ed<0?"":" "+btn("hapus","Hapus")+" "+btn("batal","Batal"))+'<p id="salah" role="status"></p>'},
+Tipe:()=>list(Object.entries(d.tipe).map(([n,h])=>`<li>${x(n)}: ${rp(h[0])}/malam, ${rp(h[1])}/transit</li>`))+inp("tn","Nama tipe")+inp("tm","Harga per malam","number")+inp("tj","Harga transit (sekali inap)","number")+btn("tipe","Simpan tipe"),
+Layanan:()=>list(d.layanan.map(l=>`<li>${x(l.n)}: ${rp(l.h)}</li>`))+inp("ln","Nama layanan")+inp("lh","Harga","number")+btn("layanan","Tambah"),
+Transit:()=>"<p>Tamu yang cekin lewat jam 00.00 (sampai 06.00) otomatis dipilih Transit.</p>"+list(Object.entries(d.kamar).filter(([,k])=>k.tamu?.jenis=="Transit").map(([i,k])=>`<li>Kamar ${i}: ${x(k.tamu.nama)}, ${tg(k.tamu.masuk)}</li>`)),
+"Buku Tamu":()=>list([...Object.entries(d.kamar).filter(([,k])=>k.tamu).map(([i,k])=>({...k.tamu,no:i})),...d.tamu].map(t=>`<li>${x(t.nama)} (${x(t.hp||"-")}), kamar ${t.no}, cekin ${t.masuk?tg(t.masuk):"-"}</li>`)),
+Booking:()=>inp("bn","Nama tamu")+inp("bt","Waktu datang","datetime-local")+sel("bk","Kamar",Object.keys(d.kamar))+btn("booking","Simpan booking")+list(d.booking.map(b=>`<li>${x(b.tgl.includes("T")?tg(b.tgl):b.tgl)}: ${x(b.nama)}, kamar ${b.no}</li>`)),
+Riwayat:()=>{const k=kini(),b=bln||k.slice(5,7),th=thn||k.slice(0,4);
+ return '<div class="stat">'+sel("bln","Bulan",["01","02","03","04","05","06","07","08","09","10","11","12"],b)+sel("thn","Tahun",[0,1,2,3].map(n=>String(k.slice(0,4)-n)),th)+"</div>"+btn("periode","Tampilkan")+" "+btn("unduh","Salin data")+(d.tamu.map((t,i)=>t.iso&&t.iso.slice(0,7)!=th+"-"+b?"":`<div class="box"><b>Kamar ${t.no}</b> · R-${t.ref||i+1}<p><b>${x(t.nama)}</b><br>${x(t.tipe||d.kamar[t.no]?.tipe)}${t.lama?" - "+(t.jenis=="Transit"?"Transit":t.lama+" Malam"):""}<br>${rp(t.total)} - Lunas (${t.cara||"Tunai"})<br>Cekin: ${tg(t.masuk).slice(0,10)}<br>Cekout: ${t.iso?tg(t.iso).slice(0,10):x(t.tgl)}</p>${btn("ubah","Ubah transaksi",i)}</div>`).join("")||"<p>Belum ada data di bulan ini.</p>")+'<p>Untuk mengubah, isi nilai baru lalu ketuk "Ubah transaksi".</p>'+inp("baru","Total baru (Rp)","number")+sel("cara","Cara bayar",["Tunai","Transfer"])},
+Kinerja:()=>"<h2>Kamar dibersihkan</h2>"+list(semua().map(s=>`<li>${x(s)}: ${d.bersih.filter(b=>b.staf==s).length} kamar</li>`))+list(d.bersih.map(b=>`<li>${tg(b.iso)}: kamar ${b.no}, ${x(b.staf)}</li>`)),
+"Tunai / TF":()=>{const m=masukan(),k=keluaran();return filter()+["Tunai","Transfer"].map(c=>{const f=a=>a.filter(r=>(r.cara||"Tunai")==c);return `<div class="box">${c}: masuk ${rp(jml(f(m)))}, keluar ${rp(jml(f(k)))}, <b>saldo ${rp(jml(f(m))-jml(f(k)))}</b></div>`}).join("")},
+Pemasukan:()=>filter()+`<p>Total ${rp(jml(masukan()))}</p>`+baris(masukan())+kas("Pemasukan"),
+Pengeluaran:()=>filter()+`<p>Total ${rp(jml(keluaran()))}</p>`+baris(keluaran())+kas("Pengeluaran"),
+"Laba Rugi":()=>{const m=masukan(),a=jml(m),p=jml(m,"pajak"),k=jml(keluaran());return filter()+`<div class="box">Pemasukan: ${rp(a)}<br>PPN: ${rp(p)}<br>Pengeluaran: ${rp(k)}<br><b>Laba/rugi: ${rp(a-p-k)}</b></div>`},
+Pengaturan:()=>inp("ppn","PPN (%)","number",d.ppn)+inp("kaki","Tulisan bawah struk","text",d.kaki)+inp("rek","Rekening untuk transfer","text",d.rek)+sel("zona","Zona waktu",["Asia/Jakarta","Asia/Makassar","Asia/Jayapura"],d.zona)+inp("jam","Jam cekout","time",d.jamOut)+btn("atur","Simpan")+"<p>Ubah transaksi ada di menu Riwayat.</p>",
+Info:()=>`<p>${x(d.hotel)}, ${x(d.alamat)} ${x(d.kota)}</p><p>Status: data tersimpan online. Pemasukan kamar tercatat saat cekout.</p>`
+};
+const aksi={
+periode(){bln=v("bln");thn=v("thn")},
+unduh(){const p=(thn||kini().slice(0,4))+"-"+(bln||kini().slice(5,7));navigator.clipboard?.writeText("Kamar;Nama;Cekin;Cekout;Total\n"+d.tamu.filter(t=>t.iso?.startsWith(p)).map(t=>[t.no,t.nama,tg(t.masuk),tg(t.iso),t.total].join(";")).join("\n")).catch(()=>{})},
+profil(){d.user=v("user")},
+masuk(){const nama=v("tamu"),a=v("masuk"),b=v("pulang"),jenis=v("jenis"),k=d.kamar[no];if(!nama||!a||!(b>a)){$("salah").textContent="Isi nama, dan pastikan cekout sesudah cekin.";return false}
+ const lama=jenis=="Transit"?1:Math.max(1,Math.round((new Date(b.slice(0,10))-new Date(a.slice(0,10)))/864e5));
+ if(jenis=="Harian"&&b.slice(11)>d.jamOut){$("salah").textContent="Jam cekout paling lambat "+d.jamOut+".";return false}
+ k.tamu={nama,hp:v("hp"),jenis,masuk:a,pulang:b,lama,harga:+v("khusus")||d.tipe[k.tipe][jenis=="Transit"?1:0],lunas:v("bayar")=="Lunas"}},
+tambah(){const t=d.kamar[no].tamu,l=d.layanan.find(l=>l.n==v("lay"));t.layanan=(t.layanan||0)+l.h;t.lunas=false},
+lunas(){const t=d.kamar[no].tamu;t.lunas=!t.lunas},
+keluar(){const k=d.kamar[no],t=k.tamu,sub=nilai(t),pot=Math.min(sub,sub*Math.min(100,Math.max(0,+v("diskon")))/100+Math.max(0,+v("potrp"))),pajak=(sub-pot)*d.ppn/100,total=sub-pot+pajak,iso=kini(),cara=v("cara");
+ d.tamu.unshift({iso,tgl:tg(iso),no,tipe:k.tipe,lama:t.lama,jenis:t.jenis,ref:Math.floor(Date.now()/1000),nama:t.nama,hp:t.hp,masuk:t.masuk,total,pajak,cara});
+ struk=[d.hotel,(d.alamat+" "+d.kota).trim(),"Tamu: "+t.nama,"Kamar "+no,"Cekin: "+tg(t.masuk),"Cekout: "+tg(iso),"Subtotal: "+rp(sub),"Diskon: "+rp(pot),"PPN: "+rp(pajak),"Total: "+rp(total),"Bayar: "+cara+(cara=="Transfer"&&d.rek?" ke "+d.rek:""),d.kaki].filter(Boolean).join("\n");
+ delete k.tamu;k.kotor=true;no=null},
+bersih(){d.bersih.unshift({no,staf:v("staf"),iso:kini()});d.kamar[no].kotor=false;no=null},
+salin(){navigator.clipboard?.writeText(struk).catch(()=>{})},
+saring(){dari=v("dari");sampai=v("sampai")},
+kas(j){const n=+v("nom"),iso=kini();if(v("ket")&&n>0)d.kas.unshift({iso,tgl:tg(iso),jenis:j,ket:v("ket"),n,cara:v("cara")})},
+ubah(i){if(!["Owner","Manajer"].includes(me.div))return false;const n=+v("baru"),t=d.tamu[i];if(n>0){t.pajak=t.pajak*n/t.total||0;t.total=n}t.cara=v("cara")},
+hotel(){d.hotel=v("h1")||d.hotel;d.alamat=v("h2");d.kota=v("h3")},
+staf(){const u=v("su").toLowerCase(),p=v("sp"),n=v("sn");if(!n||!u||(ed<0&&!p)||(p&&p.length<4)||d.akun.some((k,i)=>i!=ed&&k.u==u)){$("salah").textContent="Lengkapi nama, username yang belum dipakai, dan sandi minimal 4.";return false}
+ const k={...d.akun[ed],nama:n,u,div:v("sj")};if(p)k.h=acak(p);if(ed<0)d.akun.push(k);else d.akun[ed]=k;ed=-1},
+pilih(i){ed=+i},batal(){ed=-1},
+hapus(){d.staf=d.staf.filter(n=>n!=d.akun[ed].nama);d.akun.splice(ed,1);ed=-1},
+daftar(){const n=v("on"),u=v("ou").toLowerCase(),p=v("op");if(!n||!u||p.length<4){$("salah").textContent="Isi semua, sandi minimal 4.";return false}me={nama:n,u,div:"Owner",h:acak(p)};d.akun.push(me)},
+masukakun(){me=d.akun.find(k=>k.u==v("ou").toLowerCase()&&k.h==acak(v("op")))||null;if(!me){$("salah").textContent="Username atau sandi salah.";return false}hal="Beranda"},
+logout(){me=null;hal="Beranda";no=null;struk=""},
+tipe(){const a=+v("tm"),b=+v("tj");if(v("tn")&&a>0&&b>0)d.tipe[v("tn")]=[a,b]},
+layanan(){const h=+v("lh");if(v("ln")&&h>0)d.layanan.push({n:v("ln"),h})},
+booking(){if(v("bn")&&v("bt"))d.booking.push({nama:v("bn"),tgl:v("bt"),no:v("bk")})},
+kamar(){const n=+v("kn");if(n>0)d.kamar[n]={...d.kamar[n],tipe:v("kt")}},
+atur(){d.ppn=Math.max(0,+v("ppn"));d.kaki=v("kaki");d.rek=v("rek");d.zona=v("zona");d.jamOut=v("jam")||"12:00"}
+};
+const acak=p=>{let h=2166136261;for(const c of p)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const semua=()=>[...new Set([...d.staf,...d.akun.map(a=>a.nama)])];
+const hak={Resepsionis:["Cekin","Cekout","Dibersihkan","Status","Buku Tamu","Booking","Tunai / TF","Pemasukan","Pengeluaran","Info","Profil"],Housekeeping:["Dibersihkan","Status","Kinerja","Profil"]};
+const boleh=m=>m=="Beranda"||me.div=="Owner"||(me.div=="Manajer"?!["Karyawan","Pengaturan"].includes(m):hak[me.div].includes(m));
+function gambar(){$("nama").textContent=d.hotel;$("bawah").style.display=me?"flex":"none";
+ if(!me){const baru=!adaOwner;$("isi").innerHTML=`<div class="box"><h2>${baru?"Daftar Owner":"Masuk"}</h2>`+(baru?inp("on","Nama owner"):"")+inp("ou","Username")+inp("op","Sandi","password")+btn("lihat","Lihat sandi")+" "+btn(baru?"daftar":"masukakun",baru?"Daftar":"Masuk")+'<p id="salah" role="status"></p>'+(baru?"":"<p>Lupa sandi? Hubungi Owner.</p>")+'</div>';return}
+ if(hal=="Kamar"&&!boleh(hal))hal="Status";if(!boleh(hal))hal="Beranda";
+ $("isi").innerHTML=(hal=="Beranda"?"":`<button data-h="Beranda">Kembali</button><h2>${hal}</h2>`)+view[hal]()}
+
+firebase.initializeApp(window.CFG={apiKey:"AIzaSyD1x3k4Q-ozUqIT7u0hWc5GRtFL_pYpRV4",authDomain:"ditha-homestay.firebaseapp.com",projectId:"ditha-homestay",appId:"1:623884786718:web:77834b8b57930b6d26a20f"});
+const au=firebase.auth(),db=firebase.firestore();
+let adaOwner=true,henti=[],mendaftar=false;
+const surel=u=>u.toLowerCase().replace(/[^a-z0-9._-]/g,"")+"@ditha-homestay.app";
+const META=["hotel","alamat","kota","layanan","zona","jamOut","kaki","rek","tipe","ppn"],DAFTAR=["tamu","kas","booking","bersih"];
+const bersihkan=o=>JSON.parse(JSON.stringify(o));
+const galat=e=>alert("Gagal: "+(e.code||e.message));
+function potret(){const p={"meta/atur":Object.fromEntries(META.map(k=>[k,d[k]]))};
+ for(const n in d.kamar)p["kamar/"+n]=d.kamar[n];
+ for(const c of DAFTAR)for(const o of d[c]){o.id=o.id||db.collection(c).doc().id;p[c+"/"+o.id]=o}
+ return Object.fromEntries(Object.entries(p).map(([k,v])=>[k,JSON.stringify(v)]))}
+function simpan(lama){for(const [k,v] of Object.entries(potret()))if(lama[k]!==v)db.doc(k).set(JSON.parse(v)).catch(galat)}
+function segarkan(){const isi={};document.querySelectorAll("#isi input,#isi select").forEach(e=>isi[e.id]=e.value);gambar();for(const i in isi)if($(i))$(i).value=isi[i]}
+function dengar(){
+ const pantau=(q,f)=>henti.push(q.onSnapshot(x=>{f(x);segarkan()},galat));
+ pantau(db.doc("meta/atur"),x=>Object.assign(d,x.data()));
+ pantau(db.collection("kamar"),x=>{d.kamar={};x.forEach(o=>d.kamar[o.id]=o.data())});
+ pantau(db.collection("users"),x=>{d.akun=x.docs.map(o=>({...o.data(),id:o.id}))});
+ for(const c of me.div=="Housekeeping"?["bersih"]:DAFTAR)pantau(db.collection(c),x=>{d[c]=x.docs.map(o=>o.data()).sort((a,b)=>String(b.iso||b.tgl).localeCompare(String(a.iso||a.tgl)))});
+}
+aksi.daftar=async()=>{const n=v("on"),u=v("ou"),p=v("op");if(!n||!u||p.length<6)throw Error("Isi semua, sandi minimal 6");
+ mendaftar=true;try{const {user}=await au.createUserWithEmailAndPassword(surel(u),p);
+ const awalnya=potret(),b=db.batch();b.set(db.doc("config/owner"),{uid:user.uid});b.set(db.doc("users/"+user.uid),{nama:n,u,div:"Owner"});await b.commit();
+ for(const [k,val] of Object.entries(awalnya))await db.doc(k).set(JSON.parse(val));adaOwner=true}finally{mendaftar=false}await masuk(au.currentUser)};
+aksi.masukakun=async()=>{await au.signInWithEmailAndPassword(surel(v("ou")),v("op"))};
+aksi.logout=async()=>{await au.signOut();location.reload()};
+aksi.staf=async()=>{const n=v("sn"),div=v("sj");if(!n)throw Error("Isi nama");
+ if(ed>=0){await db.doc("users/"+d.akun[ed].id).update({nama:n,div});ed=-1;return}
+ const u=v("su"),p=v("sp");if(!u||p.length<6)throw Error("Isi username, sandi minimal 6");
+ const dua=firebase.apps.find(a=>a.name=="dua")||firebase.initializeApp(CFG,"dua");
+ const {user}=await dua.auth().createUserWithEmailAndPassword(surel(u),p);await db.doc("users/"+user.uid).set({nama:n,u,div});await dua.auth().signOut()};
+aksi.hapus=async()=>{await db.doc("users/"+d.akun[ed].id).delete();ed=-1};
+async function masuk(user){if(!user||mendaftar)return;const x=await db.doc("users/"+user.uid).get();
+ if(!x.exists){await au.signOut();alert("Akun ini tidak aktif.");return}
+ henti.forEach(f=>f());henti=[];me={...x.data(),id:user.uid};hal="Beranda";dengar();gambar()}
+db.doc("config/owner").get().then(x=>{adaOwner=x.exists;gambar();au.onAuthStateChanged(u=>masuk(u).catch(galat))},galat);
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+ if(s.a=="lihat"){$("op").type=$("op").type=="password"?"text":"password";return}
+ if(s.h){hal=s.h;no=null;struk=""}else if(s.k){no=s.k;struk=""}else{const lama=potret(),h=aksi[s.a](s.i);if(h===false)return;if(h&&h.then){h.then(gambar,galat);return}simpan(lama);}
+ gambar();if(s.k)$("panel").scrollIntoView({block:"nearest"});
+});
+</script></body></html>
